@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # ESP32-C3 with USB-CDC enabled, so Serial works over the USB port (usbmodem)
+  FQBN: "esp32:esp32:esp32c3:CDCOnBoot=cdc"
+  ESP32_INDEX_URL: "https://espressif.github.io/arduino-esp32/package_esp32_index.json"
+
 jobs:
   release:
     runs-on: macos-latest
@@ -21,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          node-version: 22
           cache: npm
           cache-dependency-path: desktop/package-lock.json
 
@@ -31,17 +36,25 @@ jobs:
         with:
           targets: aarch64-apple-darwin
 
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
       # ESP32-C3 firmware
       - name: Install Arduino CLI
         run: brew install arduino-cli
 
+      - name: Cache Arduino data
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Arduino15
+          key: arduino-${{ runner.os }}-esp32c3-${{ hashFiles('.github/workflows/release.yml') }}
+
       - name: Install ESP32 core
         run: |
-          arduino-cli core update-index \
-            --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-
-          arduino-cli core install esp32:esp32 \
-            --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls "$ESP32_INDEX_URL"
+          arduino-cli core install esp32:esp32 --additional-urls "$ESP32_INDEX_URL"
 
       - name: Install Arduino libraries
         run: |
@@ -49,16 +62,13 @@ jobs:
           arduino-cli lib install "Adafruit SSD1306"
 
       - name: Prepare firmware
-        run: |
-          cp firmware/desk-buddy/secrets.example.h \
-             firmware/desk-buddy/secrets.h
+        run: cp firmware/desk-buddy/secrets.example.h firmware/desk-buddy/secrets.h
 
       - name: Compile ESP32-C3 firmware
         run: |
           mkdir -p "$RUNNER_TEMP/firmware-build"
-
           arduino-cli compile \
-            --fqbn esp32:esp32:esp32c3 \
+            --fqbn "$FQBN" \
             --warnings all \
             --output-dir "$RUNNER_TEMP/firmware-build" \
             firmware/desk-buddy
@@ -98,28 +108,3 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           files: ${{ runner.temp }}/desk-buddy-firmware.zip
-
-
-changelog:
-  exclude:
-    labels:
-      - ignore-for-release
-  categories:
-    - title: Features
-      labels:
-        - feature
-        - enhancement
-
-    - title: Bug Fixes
-      labels:
-        - bug
-        - fix
-
-    - title: Improvements
-      labels:
-        - improvement
-        - performance
-
-    - title: Other Changes
-      labels:
-        - "*"
