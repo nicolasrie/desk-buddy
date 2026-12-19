@@ -114,3 +114,28 @@ button {
     background-color: #0f0f0f69;
   }
 }
+
+.esp-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  font-weight: 500;
+}
+
+.esp-status .dot {
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: #e0a800;
+  animation: pulse 1.2s infinite;
+}
+
+.esp-status.connected .dot {
+  background: #28a745;
+  animation: none;
+}
+
+@keyframes pulse {
+  50% { opacity: 0.3; }
+}
