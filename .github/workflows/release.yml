@@ -60,7 +60,9 @@ jobs:
         run: |
           arduino-cli lib install "Adafruit GFX Library"
           arduino-cli lib install "Adafruit SSD1306"
-          arduino-cli lib install "FluxGarage RoboEyes"
+          
+          arduino-cli config set library.enable_unsafe_install true
+          arduino-cli lib install --git-url https://github.com/FluxGarage/RoboEyes.git
 
       - name: Prepare firmware
         run: cp firmware/desk-buddy/secrets.example.h firmware/desk-buddy/secrets.h
