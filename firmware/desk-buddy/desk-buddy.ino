@@ -13,11 +13,25 @@
 #define I2C_SDA 5
 #define I2C_SCL 6
 
+// Connection / mood timing
+const unsigned long CONNECTION_TIMEOUT_MS = 6000;  // no PING for 6 s = disconnected
+const unsigned long HAPPY_DURATION_MS     = 2000;  // happy phase after connecting
+
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 RoboEyes<Adafruit_SSD1306> eyes(display);
 
+enum FaceState {FACE_SLEEPING, FACE_HAPPY, FACE_NORMAL};
+FaceState state = FACE_SLEEPING;
+unsigned long stateStart = 0;
+
 bool displayOk = false;
+bool havePing = false;
+unsigned long lastPing = 0;
 String rxLine;
+
+bool isConnected() {
+  return havePing && (millis() - lastPing < CONNECTION_TIMEOUT_MS);
+}
 
 // Non-blocking serial handler: answers the desktop app's handshake
 // without stalling the eye animation.
@@ -27,12 +41,62 @@ void handleSerial() {
     if (c == '\n') {
       rxLine.trim();
       if (rxLine == "PING") {
+        lastPing = millis();
+        havePing = true;
         Serial.println("PONG");
       }
       rxLine = "";
     } else if (rxLine.length() < 32) {
       rxLine += c;
     }
+  }
+}
+
+void enterSleep() {
+  state = FACE_SLEEPING;
+  stateStart = millis();
+  eyes.setAutoblinker(OFF);
+  eyes.setIdleMode(OFF);
+  eyes.setCuriosity(OFF);
+  eyes.setMood(DEFAULT);
+  eyes.setPosition(DEFAULT);
+  eyes.close();
+}
+
+void enterHappy() {
+  state = FACE_HAPPY;
+  stateStart = millis();
+  eyes.open();
+  eyes.setMood(HAPPY);
+  eyes.setPosition(DEFAULT);
+  eyes.anim_laugh();  // short happy wiggle
+}
+
+void enterNormal() {
+  state = FACE_NORMAL;
+  stateStart = millis();
+  eyes.setMood(DEFAULT);
+  eyes.setCuriosity(ON);          // outer eye grows slightly when looking sideways
+  eyes.setIdleMode(ON, 6, 2);     // look around every 6 s (+ up to 2 s random)
+  eyes.setAutoblinker(ON, 8, 5);  // blink every 8 s (+ up to 5 s random)
+}
+
+void updateFace() {
+  bool connected = isConnected();
+
+  switch (state) {
+    case FACE_SLEEPING:
+      if (connected) enterHappy();
+      break;
+
+    case FACE_HAPPY:
+      if (!connected) enterSleep();
+      else if (millis() - stateStart >= HAPPY_DURATION_MS) enterNormal();
+      break;
+
+    case FACE_NORMAL:
+      if (!connected) enterSleep();
+      break;
   }
 }
 
@@ -50,22 +114,20 @@ void setup() {
 
   eyes.begin(SCREEN_WIDTH, SCREEN_HEIGHT, 60);  // 60 fps
 
-  eyes.setAutoblinker(ON, 8, 5);   // blink every 8 s
-  eyes.setIdleMode(ON, 6, 2);       // look around every 6 s
-  eyes.setCuriosity(ON);            // outer eye grows slightly when looking sideways
-  eyes.setMood(DEFAULT);
-
   // Eye shape
   eyes.setWidth(36, 36);
   eyes.setHeight(36, 36);
   eyes.setBorderradius(12, 12);
   eyes.setSpacebetween(10);
+
+  enterSleep();  // start asleep until the desktop app connects
 }
 
 void loop() {
   handleSerial();
 
   if (displayOk) {
+    updateFace();
     eyes.update();  // draws the next frame (frame rate is limited internally)
   }
 }
