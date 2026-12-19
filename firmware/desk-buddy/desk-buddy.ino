@@ -50,7 +50,7 @@ void setup() {
 
   eyes.begin(SCREEN_WIDTH, SCREEN_HEIGHT, 60);  // 60 fps
 
-  eyes.setAutoblinker(ON, 15, 0);   // blink every 15 s, no random variation
+  eyes.setAutoblinker(ON, 15, 5);   // blink every 15 s
   eyes.setIdleMode(ON, 2, 3);       // look around every 2 s (+ up to 3 s random)
   eyes.setCuriosity(ON);            // outer eye grows slightly when looking sideways
   eyes.setMood(DEFAULT);
