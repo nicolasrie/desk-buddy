@@ -15,7 +15,10 @@
 
 // Connection / mood timing
 const unsigned long CONNECTION_TIMEOUT_MS = 6000;  // no PING for 6 s = disconnected
-const unsigned long HAPPY_DURATION_MS     = 2000;  // happy phase after connecting
+const unsigned long HAPPY_DURATION_MS     = 2400;  // total happy phase (about 2 s fully happy)
+const unsigned long HAPPY_DELAY_MS        = 400;   // let the eyes open before the happy mood starts
+
+bool happyMoodSet = false;
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 RoboEyes<Adafruit_SSD1306> eyes(display);
@@ -66,10 +69,10 @@ void enterSleep() {
 void enterHappy() {
   state = FACE_HAPPY;
   stateStart = millis();
+  happyMoodSet = false;
   eyes.open();
-  eyes.setMood(HAPPY);
+  eyes.setMood(DEFAULT);   // happy mood is applied once the eyes are fully open
   eyes.setPosition(DEFAULT);
-  eyes.anim_laugh();  // short happy wiggle
 }
 
 void enterNormal() {
@@ -90,8 +93,17 @@ void updateFace() {
       break;
 
     case FACE_HAPPY:
-      if (!connected) enterSleep();
-      else if (millis() - stateStart >= HAPPY_DURATION_MS) enterNormal();
+      if (!connected) {
+        enterSleep();
+      } else {
+        if (!happyMoodSet && millis() - stateStart >= HAPPY_DELAY_MS) {
+          eyes.setMood(HAPPY);
+          happyMoodSet = true;
+        }
+        if (millis() - stateStart >= HAPPY_DURATION_MS) {
+          enterNormal();
+        }
+      }
       break;
 
     case FACE_NORMAL:
