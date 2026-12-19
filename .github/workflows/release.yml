@@ -1,0 +1,125 @@
+name: Release Desk Buddy
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+
+    steps:
+      # Repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      # Rust
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      # ESP32-C3 firmware
+      - name: Install Arduino CLI
+        run: brew install arduino-cli
+
+      - name: Install ESP32 core
+        run: |
+          arduino-cli core update-index \
+            --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+          arduino-cli core install esp32:esp32 \
+            --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+      - name: Install Arduino libraries
+        run: |
+          arduino-cli lib install "Adafruit GFX Library"
+          arduino-cli lib install "Adafruit SSD1306"
+
+      - name: Prepare firmware
+        run: |
+          cp firmware/desk-buddy/secrets.example.h \
+             firmware/desk-buddy/secrets.h
+
+      - name: Compile ESP32-C3 firmware
+        run: |
+          mkdir -p "$RUNNER_TEMP/firmware-build"
+
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32c3 \
+            --warnings all \
+            --output-dir "$RUNNER_TEMP/firmware-build" \
+            firmware/desk-buddy
+
+      - name: Package firmware
+        run: |
+          cd "$RUNNER_TEMP/firmware-build"
+          zip -j "$RUNNER_TEMP/desk-buddy-firmware.zip" *.bin
+
+      # Tauri desktop application
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build Tauri application and create release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: "Desk Buddy ${{ github.ref_name }}"
+          releaseBody: |
+            ## Desk Buddy
+
+            Desktop application and ESP32-C3 firmware.
+
+            Download the appropriate files from the assets below.
+          generateReleaseNotes: true
+          releaseDraft: false
+          prerelease: false
+          args: --target aarch64-apple-darwin
+
+      # Upload firmware to the same release
+      - name: Upload firmware
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: ${{ runner.temp }}/desk-buddy-firmware.zip
+
+
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+  categories:
+    - title: Features
+      labels:
+        - feature
+        - enhancement
+
+    - title: Bug Fixes
+      labels:
+        - bug
+        - fix
+
+    - title: Improvements
+      labels:
+        - improvement
+        - performance
+
+    - title: Other Changes
+      labels:
+        - "*"
