@@ -1,4 +1,5 @@
-import { useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
+import { useEffect, useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { DeskFace } from "./components/DeskFace";
 import "./App.css";
@@ -7,8 +8,48 @@ const REPO_URL = "https://github.com/nicolasrie/desk-buddy";
 
 const PLACEHOLDERS = ["Action one", "Action two", "Action three", "Action four", "Action five", "Action six"];
 
+const SEARCH_MS = 60_000;
+const RETRY_MS = 2_000;
+
 function App() {
   const [lifted, setLifted] = useState(false);
+
+  const [status, setStatus] = useState<"searching" | "connected" | "notfound">("searching");
+  const [round, setRound] = useState(0); // bumped by "Try again"
+  const connected = status === "connected";
+
+  // Check 2 s after each answer. Give up after 1 minute without a Deskbuddy.
+  useEffect(() => {
+    let timer: number | undefined;
+    let active = true;
+    let deadline = Date.now() + SEARCH_MS;
+    async function check() {
+      const found = await invoke<boolean>("find_buddy").catch(() => false);
+      if (!active) return;
+      if (found) {
+        deadline = Date.now() + SEARCH_MS; // a lost connection gets a full minute again
+        setStatus("connected");
+      } else {
+        setLifted(false);
+        if (Date.now() >= deadline) {
+          setStatus("notfound");
+          return;
+        }
+        setStatus("searching");
+      }
+      timer = window.setTimeout(check, RETRY_MS);
+    }
+    check();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [round]);
+
+  function retry() {
+    setStatus("searching");
+    setRound((n) => n + 1);
+  }
 
   // Moves the glass highlight to the pointer.
   function handlePointer(e: PointerEvent) {
@@ -24,6 +65,24 @@ function App() {
     if (e.target !== e.currentTarget) return;
     const el = e.currentTarget;
     setLifted(el.scrollTop >= el.scrollHeight - el.clientHeight - 2);
+  }
+
+  if (!connected) {
+    return (
+      <main className="dashboard offline" onPointerMove={handlePointer}>
+        <div className="offline-face">
+          <DeskFace key="offline" sad={status === "notfound"} searching={status === "searching"} />
+        </div>
+        <p className="message glass shine" role="status">
+          {status === "searching" ? "Looking for your Deskbuddy…" : "No Deskbuddy could be found."}
+        </p>
+        {status === "notfound" && (
+          <button className="retry glass shine" type="button" onClick={retry}>
+            Try again
+          </button>
+        )}
+      </main>
+    );
   }
 
   return (

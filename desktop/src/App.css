@@ -198,3 +198,47 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   .dashboard::before, .tile, .dot, .device { animation: none; }
   .tile, .pill, .icon-button, .github, .icon-button svg { transition: none; }
 }
+
+/* No device found */
+.offline {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 32px;
+  padding: 24px;
+}
+.offline-face { height: min(40vh, calc(50vw - 24px), 300px); }
+.message {
+  margin: 0;
+  padding: 16px 28px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.retry {
+  padding: 12px 28px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1), border-color 0.35s, box-shadow 0.35s;
+}
+.retry:hover {
+  transform: translateY(-2px);
+  border-color: rgba(48, 209, 88, 0.45);
+  box-shadow: inset 0 1px 1px var(--edge), 0 0 18px rgba(48, 209, 88, 0.3);
+}
+.retry:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) { .retry { transition: none; } }
+
+/* Searching: eyes glance left and right */
+.eyes.searching { animation: search 2.4s ease-in-out infinite; }
+@keyframes search {
+  0%, 100% { transform: translate(0, 0); }
+  20%, 40% { transform: translate(-16px, -3px); }
+  65%, 85% { transform: translate(16px, -3px); }
+}
+@media (prefers-reduced-motion: reduce) { .eyes.searching { animation: none; } }
