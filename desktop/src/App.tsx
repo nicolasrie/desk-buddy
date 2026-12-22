@@ -1,54 +1,69 @@
-import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { DeskFace } from "./components/DeskFace";
 import "./App.css";
 
-type EspStatus = {
-  status: "connecting" | "connected";
-  port: string | null;
-};
+const REPO_URL = "https://github.com/nicolasrie/desk-buddy";
+
+const PLACEHOLDERS = ["Action one", "Action two", "Action three", "Action four", "Action five", "Action six"];
 
 function App() {
-  const [esp, setEsp] = useState<EspStatus>({ status: "connecting", port: null });
-  const [error, setError] = useState<string | null>(null);
+  const [lifted, setLifted] = useState(false);
 
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    let cancelled = false;
+  // Moves the glass highlight to the pointer.
+  function handlePointer(e: PointerEvent) {
+    const el = (e.target as Element).closest<HTMLElement>(".shine");
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${e.clientX - box.left}px`);
+    el.style.setProperty("--my", `${e.clientY - box.top}px`);
+  }
 
-    invoke<EspStatus>("get_esp_status")
-      .then((s) => {
-        console.log("initial esp status:", s);
-        setEsp(s);
-      })
-      .catch((e) => setError(`invoke failed: ${String(e)}`));
-
-    listen<EspStatus>("esp-status", (event) => {
-      console.log("esp-status event:", event.payload);
-      setEsp(event.payload);
-    })
-      .then((fn) => {
-        if (cancelled) fn();
-        else unlisten = fn;
-      })
-      .catch((e) => setError(`listen failed: ${String(e)}`));
-
-    return () => {
-      cancelled = true;
-      unlisten?.();
-    };
-  }, []);
-
-  const connected = esp.status === "connected";
+  // The sheet only scrolls its own content once it covers half of the face.
+  function handleScroll(e: UIEvent<HTMLDivElement>) {
+    if (e.target !== e.currentTarget) return;
+    const el = e.currentTarget;
+    setLifted(el.scrollTop >= el.scrollHeight - el.clientHeight - 2);
+  }
 
   return (
-    <main className="container">
-      <h1>Desk Buddy</h1>
-      <p className={`esp-status ${connected ? "connected" : "connecting"}`}>
-        <span className="dot" />
-        {connected ? `ESP connected (${esp.port})` : "Connecting to ESP…"}
-      </p>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+    <main className="dashboard" onPointerMove={handlePointer}>
+      <header className="topbar">
+        <span className="pill glass shine" role="status">
+          <span className="dot" />
+          Connected
+        </span>
+        <button className="icon-button glass shine" type="button" aria-label="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </header>
+
+      <div className="scroller" onScroll={handleScroll}>
+        <section className="stage">
+          <DeskFace />
+        </section>
+
+        <section className={`sheet glass${lifted ? " lifted" : ""}`} aria-label="Controls">
+          <div className="grid">
+            {PLACEHOLDERS.map((label, i) => (
+              <button key={label} className="tile shine" type="button" style={{ "--i": i } as CSSProperties}>
+                <strong>{label}</strong>
+                <span>Coming soon</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <button className="github glass shine" type="button" onClick={() => openUrl(REPO_URL).catch(console.error)}>
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+        </svg>
+        GitHub
+      </button>
     </main>
   );
 }
