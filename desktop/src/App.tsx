@@ -96,7 +96,7 @@ function App() {
   return (
     <main className="dashboard" onPointerMove={handlePointer}>
       <header className="topbar">
-        <span className="pill glass shine" role="status">
+        <span className="pill" role="status">
           <span className="dot" />
           Connected
         </span>
@@ -113,7 +113,7 @@ function App() {
           <DeskFace />
         </section>
 
-        <section className={`sheet glass${lifted ? " lifted" : ""}`} aria-label="Controls">
+        <section className={`sheet${lifted ? " lifted" : ""}`} aria-label="Controls">
           <div className="grid">
             {PLACEHOLDERS.map((label, i) => (
               <button key={label} className="tile shine" type="button" style={{ "--i": i } as CSSProperties}>
