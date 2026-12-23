@@ -42,8 +42,8 @@ export function DeskFace({ sad = false, searching = false }: { sad?: boolean; se
                 width="30" height={height} rx={Math.min(9, height / 2)} fill="currentColor" />
             ) : sad ? (
               <path key={left} fill="currentColor" d={i === 0
-                ? "M24 36 L54 22 V42 Q54 48 48 48 H30 Q24 48 24 42 Z"
-                : "M74 22 L104 36 V42 Q104 48 98 48 H80 Q74 48 74 42 Z"} />
+                ? "M24 40 Q24 34 31 32 L47 25 Q54 22 54 30 V40 Q54 48 46 48 H32 Q24 48 24 40 Z"
+                : "M104 40 Q104 34 97 32 L81 25 Q74 22 74 30 V40 Q74 48 82 48 H96 Q104 48 104 40 Z"} />
             ) : mood === "happy" ? (
               <path key={left} d={`M${left + 2} 40 Q${left + 15} 16 ${left + 28} 40`}
                 fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" />

@@ -216,18 +216,19 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 32px;
+  gap: 24px;
   padding: 24px;
 }
 .offline-face { height: min(40vh, calc(50vw - 24px), 300px); }
-.message {
+.offline h1 {
   margin: 0;
-  padding: 16px 28px;
-  border-radius: 999px;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: clamp(22px, 4.5vw, 32px);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   text-align: center;
 }
+.hint { margin: -14px 0 0; font-size: 15px; color: var(--muted); text-align: center; }
 
 .retry {
   padding: 12px 28px;
@@ -247,11 +248,17 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 
 /* Searching: eyes glance left and right */
 .eyes.searching { animation: search 2.4s ease-in-out infinite; }
-@keyframes search {
-  0%, 100% { transform: translate(0, 0); }
-  20%, 40% { transform: translate(-16px, -3px); }
-  65%, 85% { transform: translate(16px, -3px); }
-}
 @media (prefers-reduced-motion: reduce) { .eyes.searching { animation: none; } }
 
+/* Hairline edges so glass stays visible on plain white and near-black */
 .glass, .tile { border-color: var(--line); }
+
+/* Offline: eyes sit directly on the page, no device frame */
+.offline .device { padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
+.offline .device svg { filter: drop-shadow(0 0 10px rgba(47, 155, 255, 0.45)); }
+.eyes.searching { animation-duration: 7s; }
+@keyframes search {
+  0%, 10%, 90%, 100% { transform: translate(0, 0); }
+  30%, 45% { transform: translate(-10px, -2px); }
+  65%, 80% { transform: translate(10px, -2px); }
+}

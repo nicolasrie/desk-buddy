@@ -73,8 +73,11 @@ function App() {
         <div className="offline-face">
           <DeskFace key="offline" sad={status === "notfound"} searching={status === "searching"} />
         </div>
-        <p className="message glass shine" role="status">
+        <h1 role="status">
           {status === "searching" ? "Looking for your Deskbuddy…" : "No Deskbuddy could be found."}
+        </h1>
+        <p className="hint">
+          {status === "searching" ? "This can take up to a minute." : "Connect it with a USB cable, then try again."}
         </p>
         {status === "notfound" && (
           <button className="retry glass shine" type="button" onClick={retry}>
