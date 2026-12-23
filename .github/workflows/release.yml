@@ -94,12 +94,6 @@ jobs:
           projectPath: desktop
           tagName: ${{ github.ref_name }}
           releaseName: "Desk Buddy ${{ github.ref_name }}"
-          releaseBody: |
-            ## Desk Buddy
-
-            Desktop application and ESP32-C3 firmware.
-
-            Download the appropriate files from the assets below.
           generateReleaseNotes: true
           releaseDraft: false
           prerelease: false
