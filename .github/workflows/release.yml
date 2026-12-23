@@ -21,6 +21,60 @@ jobs:
       # Repository
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # full history and all tags, needed for the changelog
+          fetch-depth: 0
+
+      # Version from the tag (v1.2.3 -> 1.2.3)
+      - name: Set app version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          CONF=desktop/src-tauri/tauri.conf.json
+          jq --arg v "$VERSION" '.version = $v' "$CONF" > "$CONF.tmp"
+          mv "$CONF.tmp" "$CONF"
+
+      - name: Generate changelog
+        id: changelog
+        run: |
+          REPO_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          if PREVIOUS=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null); then
+            RANGE="$PREVIOUS..$GITHUB_REF_NAME"
+            LINK="$REPO_URL/compare/$PREVIOUS...$GITHUB_REF_NAME"
+          else
+            RANGE="$GITHUB_REF_NAME"
+            LINK="$REPO_URL/commits/$GITHUB_REF_NAME"
+          fi
+          COMMITS=$(git log --no-merges --pretty='- %s (%h)' "$RANGE")
+
+          # first word of the commit per category, e.g. "Add ...", "Fix ..." or "fix(serial): ..."
+          FEATURES='add|added|implement|create|introduce|support|new|feat|feature|enhancement'
+          FIXES='fix|fixed|fixes|resolve|repair|correct|bug|bugfix|hotfix'
+          IMPROVEMENTS='redesign|improve|improved|update|optimize|refactor|enhance|polish|rework|simplify|clean|adjust|change|improvement|perf|performance'
+          SCOPE='((\([^)]*\))?!?:| )'
+
+          section() {
+            local title="$1" lines="$2"
+            if [ -n "$lines" ]; then
+              printf '### %s\n\n%s\n\n' "$title" "$lines"
+            fi
+          }
+          pick() {
+            echo "$COMMITS" | grep -iE "^- ($1)$SCOPE" | sed -E 's/^- [A-Za-z]+(\([^)]*\))?!?: */- /' || true
+          }
+          OTHER=$(echo "$COMMITS" | grep -viE "^- ($FEATURES|$FIXES|$IMPROVEMENTS)$SCOPE" || true)
+
+          {
+            echo "body<<CHANGELOG_EOF"
+            echo "## Changelog"
+            echo
+            section "Features" "$(pick "$FEATURES")"
+            section "Bug Fixes" "$(pick "$FIXES")"
+            section "Improvements" "$(pick "$IMPROVEMENTS")"
+            section "Other Changes" "$OTHER"
+            echo "**Full Changelog**: $LINK"
+            echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       # Node.js
       - name: Setup Node.js
@@ -79,7 +133,7 @@ jobs:
       - name: Package firmware
         run: |
           cd "$RUNNER_TEMP/firmware-build"
-          zip -j "$RUNNER_TEMP/desk-buddy-firmware.zip" *.bin
+          zip -j "$RUNNER_TEMP/desk-buddy-firmware-$GITHUB_REF_NAME.zip" *.bin
 
       # Tauri desktop application
       - name: Install desktop dependencies
@@ -90,11 +144,14 @@ jobs:
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # ad-hoc signature, so Apple Silicon Macs don't report the app as damaged
+          APPLE_SIGNING_IDENTITY: "-"
         with:
           projectPath: desktop
           tagName: ${{ github.ref_name }}
           releaseName: "Desk Buddy ${{ github.ref_name }}"
-          generateReleaseNotes: true
+          releaseBody: ${{ steps.changelog.outputs.body }}
+          releaseAssetNamePattern: "DeskBuddy_v[version]_macOS_AppleSilicon[ext]"
           releaseDraft: false
           prerelease: false
           args: --target aarch64-apple-darwin
@@ -104,4 +161,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          files: ${{ runner.temp }}/desk-buddy-firmware.zip
+          files: ${{ runner.temp }}/desk-buddy-firmware-${{ github.ref_name }}.zip
