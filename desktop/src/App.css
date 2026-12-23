@@ -262,3 +262,6 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   30%, 45% { transform: translate(-10px, -2px); }
   65%, 80% { transform: translate(10px, -2px); }
 }
+
+/* The face sinks back slightly while the glass covers it */
+.stage { transform: scale(calc(1 - var(--p, 0) * 0.08)); will-change: transform; }

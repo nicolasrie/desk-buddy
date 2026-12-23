@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { DeskFace } from "./components/DeskFace";
+import { useSmoothScroll } from "./useSmoothScroll";
 import "./App.css";
 
 const REPO_URL = "https://github.com/nicolasrie/desk-buddy";
@@ -17,6 +18,8 @@ function App() {
   const [status, setStatus] = useState<"searching" | "connected" | "notfound">("searching");
   const [round, setRound] = useState(0); // bumped by "Try again"
   const connected = status === "connected";
+  const scroller = useRef<HTMLDivElement>(null);
+  useSmoothScroll(scroller, connected);
 
   // Check 2 s after each answer. Give up after 1 minute without a Deskbuddy.
   useEffect(() => {
@@ -64,7 +67,9 @@ function App() {
   function handleScroll(e: UIEvent<HTMLDivElement>) {
     if (e.target !== e.currentTarget) return;
     const el = e.currentTarget;
-    setLifted(el.scrollTop >= el.scrollHeight - el.clientHeight - 2);
+    const range = el.scrollHeight - el.clientHeight;
+    el.style.setProperty("--p", String(range > 0 ? el.scrollTop / range : 0));
+    setLifted(el.scrollTop >= range - 2);
   }
 
   if (!connected) {
@@ -103,7 +108,7 @@ function App() {
         </button>
       </header>
 
-      <div className="scroller" onScroll={handleScroll}>
+      <div ref={scroller} className="scroller" onScroll={handleScroll}>
         <section className="stage">
           <DeskFace />
         </section>
