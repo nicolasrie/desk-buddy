@@ -32,6 +32,10 @@ bool havePing = false;
 unsigned long lastPing = 0;
 String rxLine;
 
+bool clockMode = false;
+String clockText;          // "HH:MM", sent by the desktop app
+String drawnText;          // what is currently on screen in clock mode
+
 bool isConnected() {
   return havePing && (millis() - lastPing < CONNECTION_TIMEOUT_MS);
 }
@@ -47,6 +51,11 @@ void handleSerial() {
         lastPing = millis();
         havePing = true;
         Serial.println("PONG");
+      } else if (rxLine.startsWith("CLOCK ") && rxLine.length() == 11) {
+        clockText = rxLine.substring(6);
+        clockMode = true;
+      } else if (rxLine == "FACE") {
+        clockMode = false;
       }
       rxLine = "";
     } else if (rxLine.length() < 32) {
@@ -112,6 +121,18 @@ void updateFace() {
   }
 }
 
+// Draws "HH:MM" centred, only when it changes.
+void drawClock() {
+  if (clockText == drawnText) return;
+  drawnText = clockText;
+  display.clearDisplay();
+  display.setTextSize(4);  // 5 characters = 120 x 28 px
+  display.setTextColor(SSD1306_WHITE);
+  display.setCursor(6, 18);
+  display.print(clockText);
+  display.display();
+}
+
 void setup() {
   Serial.begin(115200);
 
@@ -139,7 +160,14 @@ void loop() {
   handleSerial();
 
   if (displayOk) {
-    updateFace();
-    eyes.update();  // draws the next frame (frame rate is limited internally)
+    if (!isConnected()) clockMode = false;  // without the app, go back to sleep
+
+    if (clockMode) {
+      drawClock();
+    } else {
+      drawnText = "";  // redraw the next time the clock is shown
+      updateFace();
+      eyes.update();   // draws the next frame (frame rate is limited internally)
+    }
   }
 }

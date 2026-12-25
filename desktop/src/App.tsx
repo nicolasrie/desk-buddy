@@ -2,12 +2,15 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { DeskFace } from "./components/DeskFace";
+import { DeskClock } from "./components/DeskClock";
+import { ModeSwitch, type Mode } from "./components/ModeSwitch";
+import { useTime } from "./useTime";
 import { useSmoothScroll } from "./useSmoothScroll";
 import "./App.css";
 
 const REPO_URL = "https://github.com/nicolasrie/desk-buddy";
 
-const PLACEHOLDERS = ["Action one", "Action two", "Action three", "Action four", "Action five", "Action six"];
+const PLACEHOLDERS = ["Action two", "Action three", "Action four", "Action five", "Action six"];
 
 const SEARCH_MS = 60_000;
 const RETRY_MS = 2_000;
@@ -20,6 +23,17 @@ function App() {
   const connected = status === "connected";
   const scroller = useRef<HTMLDivElement>(null);
   useSmoothScroll(scroller, connected);
+
+  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem("mode") === "clock" ? "clock" : "face"));
+  const time = useTime();
+
+  useEffect(() => localStorage.setItem("mode", mode), [mode]);
+
+  // Mirror the mode to the device. Repeats every second, so a rebooted board catches up.
+  useEffect(() => {
+    if (!connected) return;
+    invoke("set_display", { clock: mode === "clock" ? time.text : null }).catch(console.error);
+  }, [connected, mode, time]);
 
   // Check 2 s after each answer. Give up after 1 minute without a Deskbuddy.
   useEffect(() => {
@@ -110,13 +124,14 @@ function App() {
 
       <div ref={scroller} className="scroller" onScroll={handleScroll}>
         <section className="stage">
-          <DeskFace />
+          {mode === "clock" ? <DeskClock time={time.text} /> : <DeskFace />}
         </section>
 
         <section className={`sheet${lifted ? " lifted" : ""}`} aria-label="Controls">
           <div className="grid">
+            <ModeSwitch mode={mode} onChange={setMode} />
             {PLACEHOLDERS.map((label, i) => (
-              <button key={label} className="tile shine" type="button" style={{ "--i": i } as CSSProperties}>
+              <button key={label} className="tile shine" type="button" style={{ "--i": i + 1 } as CSSProperties}>
                 <strong>{label}</strong>
                 <span>Coming soon</span>
               </button>

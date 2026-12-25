@@ -294,3 +294,45 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   border-radius: 18px;
 }
 @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
+/* Face / Clock switch */
+.mode-switch { position: relative; flex-direction: row; align-items: stretch; gap: 0; padding: 5px; }
+.mode-switch .thumb {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc(50% - 5px);
+  border-radius: 13px;
+  background: color-mix(in srgb, #2f9bff 18%, var(--tile));
+  box-shadow: inset 0 1px 1px var(--edge), 0 0 16px rgba(47, 155, 255, 0.35);
+  transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.5, 1), scale 0.2s;
+}
+.mode-switch.clock-on .thumb { transform: translateX(100%); }
+.mode-switch:active .thumb { scale: 1.04 0.92; }
+.mode-switch .option {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  transition: color 0.3s;
+}
+.option svg { width: 18px; height: 18px; }
+.mode-switch:not(.clock-on) .option:nth-of-type(2),
+.mode-switch.clock-on .option:nth-of-type(3) { color: var(--text); }
+
+/* Screen change in the preview */
+.device svg { animation: swap 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.clock text { font-variant-numeric: tabular-nums; }
+.colon { animation: colon 2s steps(1) infinite; }
+@keyframes swap { from { opacity: 0; transform: scale(0.85); } }
+@keyframes colon { 50% { opacity: 0.25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-switch .thumb, .mode-switch .option { transition: none; }
+  .device svg, .colon { animation: none; }
+}
