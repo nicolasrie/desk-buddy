@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
 
-const read = () => ({ text: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) });
-
-/** Local time as "HH:MM". Returns a new object every second. */
+/** The current local time, updated every second. */
 export function useTime() {
-  const [time, setTime] = useState(read);
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const timer = window.setInterval(() => setTime(read()), 1000);
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  return time;
+  return now;
 }

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { DeskFace } from "./components/DeskFace";
 import { DeskClock } from "./components/DeskClock";
 import { ModeSwitch, type Mode } from "./components/ModeSwitch";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { useTime } from "./useTime";
+import { formatClock, useClockSettings } from "./clockSettings";
 import { useSmoothScroll } from "./useSmoothScroll";
 import "./App.css";
 
@@ -25,15 +27,20 @@ function App() {
   useSmoothScroll(scroller, connected);
 
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem("mode") === "clock" ? "clock" : "face"));
-  const time = useTime();
+  const now = useTime();
+  const [settings, setSettings] = useClockSettings();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const clock = formatClock(now, settings);
+  const clockLine = `${clock.time}|${clock.period}|${clock.date}`;
 
   useEffect(() => localStorage.setItem("mode", mode), [mode]);
 
   // Mirror the mode to the device. Repeats every second, so a rebooted board catches up.
   useEffect(() => {
     if (!connected) return;
-    invoke("set_display", { clock: mode === "clock" ? time.text : null }).catch(console.error);
-  }, [connected, mode, time]);
+    invoke("set_display", { clock: mode === "clock" ? clockLine : null }).catch(console.error);
+  }, [connected, mode, clockLine, now]);
 
   // Check 2 s after each answer. Give up after 1 minute without a Deskbuddy.
   useEffect(() => {
@@ -48,6 +55,7 @@ function App() {
         setStatus("connected");
       } else {
         setLifted(false);
+        setSettingsOpen(false);
         if (Date.now() >= deadline) {
           setStatus("notfound");
           return;
@@ -114,7 +122,8 @@ function App() {
           <span className="dot" />
           Connected
         </span>
-        <button className="icon-button glass shine" type="button" aria-label="Settings">
+        <button className="icon-button gear glass shine" type="button" aria-label="Settings"
+          aria-expanded={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -122,9 +131,13 @@ function App() {
         </button>
       </header>
 
+      {settingsOpen && (
+        <SettingsPanel settings={settings} now={now} onChange={setSettings} onClose={closeSettings} />
+      )}
+
       <div ref={scroller} className="scroller" onScroll={handleScroll}>
         <section className="stage">
-          {mode === "clock" ? <DeskClock time={time.text} /> : <DeskFace />}
+          {mode === "clock" ? <DeskClock {...clock} /> : <DeskFace />}
         </section>
 
         <section className={`sheet${lifted ? " lifted" : ""}`} aria-label="Controls">

@@ -33,7 +33,7 @@ unsigned long lastPing = 0;
 String rxLine;
 
 bool clockMode = false;
-String clockText;          // "HH:MM", sent by the desktop app
+String clockText;          // "time|AM or PM|date", sent by the desktop app
 String drawnText;          // what is currently on screen in clock mode
 
 bool isConnected() {
@@ -51,7 +51,7 @@ void handleSerial() {
         lastPing = millis();
         havePing = true;
         Serial.println("PONG");
-      } else if (rxLine.startsWith("CLOCK ") && rxLine.length() == 11) {
+      } else if (rxLine.startsWith("CLOCK ")) {
         clockText = rxLine.substring(6);
         clockMode = true;
       } else if (rxLine == "FACE") {
@@ -121,15 +121,33 @@ void updateFace() {
   }
 }
 
-// Draws "HH:MM" centred, only when it changes.
+// Prints text horizontally centred. A GFX character is 6 px wide per size step.
+void printCentred(const String &text, int y, int size) {
+  display.setTextSize(size);
+  display.setCursor((SCREEN_WIDTH - (int)text.length() * 6 * size + size) / 2, y);
+  display.print(text);
+}
+
+// Draws time, AM/PM and date, only when something changes.
 void drawClock() {
   if (clockText == drawnText) return;
   drawnText = clockText;
+
+  int first = clockText.indexOf('|');
+  int second = clockText.indexOf('|', first + 1);
+  if (first < 0 || second < 0) return;
+  String time = clockText.substring(0, first);
+  String period = clockText.substring(first + 1, second);
+  String date = clockText.substring(second + 1);
+
   display.clearDisplay();
-  display.setTextSize(4);  // 5 characters = 120 x 28 px
   display.setTextColor(SSD1306_WHITE);
-  display.setCursor(6, 18);
-  display.print(clockText);
+  display.setTextWrap(false);
+  printCentred(time, date.length() ? 12 : 18, 4);
+  display.setTextSize(1);
+  display.setCursor(SCREEN_WIDTH - 12, 0);
+  display.print(period);
+  if (date.length()) printCentred(date, 50, 1);
   display.display();
 }
 
