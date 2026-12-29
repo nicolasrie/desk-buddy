@@ -65,7 +65,7 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   font-weight: 500;
 }
 .pill { padding: 0 14px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: #30d158; box-shadow: 0 0 8px #30d158; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot, #30d158); box-shadow: 0 0 8px var(--dot, #30d158); }
 .icon-button { width: 36px; justify-content: center; padding: 0; cursor: pointer; }
 .icon-button svg { width: 18px; height: 18px; }
 
@@ -202,7 +202,7 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 .device { animation: float 6s ease-in-out infinite; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
-@keyframes pulse { 50% { opacity: 0.55; box-shadow: 0 0 2px #30d158; } }
+@keyframes pulse { 50% { opacity: 0.55; box-shadow: 0 0 2px var(--dot, #30d158); } }
 @keyframes float { 50% { transform: translateY(-4px); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -433,20 +433,9 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 }
 @keyframes spark { to { transform: translate(4px, -24px); opacity: 0; } }
 
-/* Auto updater */
-.update {
-  position: fixed;
-  left: 16px;
-  top: 14px;
-  z-index: 3;
-  height: 36px;
-  padding: 0 16px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-button.update { cursor: pointer; }
-.update.firmware { top: 58px; }
+/* Auto updater: takes the place of the "Connected" pill */
+.topbar:has(.update) .connected { display: none; }
+.topbar.floating { position: absolute; inset: 0 0 auto; }
+.pill.update { padding: 0 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+button.pill.update { cursor: pointer; }
+.dot.pending { --dot: #ff9f0a; }

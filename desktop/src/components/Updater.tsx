@@ -63,20 +63,23 @@ export function Updater() {
   if (current.phase === "idle") return null;
   if (current.phase === "available") {
     return (
-      <button className="update glass" type="button" onClick={() => install(current.found).catch(fail)}>
+      <button className="pill update glass shine" type="button" onClick={() => install(current.found).catch(fail)}>
+        <span className="dot pending" />
         Install dashboard v{current.found.version}
       </button>
     );
   }
   if (current.phase === "downloading") {
     return (
-      <div className="update glass" role="status">
+      <div className="pill update" role="status">
+        <span className="dot pending" />
         Downloading update… {current.percent > 0 && `${current.percent}%`}
       </div>
     );
   }
   return (
-    <button className="update glass" type="button" onClick={() => relaunch().catch(console.error)}>
+    <button className="pill update glass shine" type="button" onClick={() => relaunch().catch(console.error)}>
+      <span className="dot pending" />
       Restart to update to v{current.version}
     </button>
   );

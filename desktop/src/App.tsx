@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { Updater } from "./components/Updater";
 import { FirmwareUpdater } from "./components/FirmwareUpdater";
 import { DeskFace } from "./components/DeskFace";
 import { DeskClock } from "./components/DeskClock";
@@ -101,6 +102,9 @@ function App() {
   if (!connected) {
     return (
       <main className="dashboard offline" onPointerMove={handlePointer}>
+        <header className="topbar floating">
+          <Updater />
+        </header>
         <div className="offline-face">
           <DeskFace key="offline" sad={status === "notfound"} searching={status === "searching"} />
         </div>
@@ -121,9 +125,11 @@ function App() {
 
   return (
     <main className="dashboard" onPointerMove={handlePointer}>
-      <FirmwareUpdater />
       <header className="topbar" inert={settingsOpen}>
-        <span className="pill" role="status">
+        <Updater />
+        <FirmwareUpdater />
+        {/* hidden by CSS while an update is shown */}
+        <span className="pill connected" role="status">
           <span className="dot" />
           Connected
         </span>

@@ -15,7 +15,7 @@ function publish(next: string) {
 
 async function update(install: boolean) {
   pending = "";
-  publish(install ? "Checking Deskbuddy…" : "");
+  publish("");
   const stop = await listen<number>("firmware-progress", (e) =>
     publish(`Updating Deskbuddy… ${e.payload}% (keep it plugged in)`),
   );
@@ -59,8 +59,14 @@ export function FirmwareUpdater() {
 
   if (!current) return null;
   return pending ? (
-    <button className="update firmware glass" type="button" onClick={() => update(true)}>{current}</button>
+    <button className="pill update glass shine" type="button" onClick={() => update(true)}>
+      <span className="dot pending" />
+      {current}
+    </button>
   ) : (
-    <div className="update firmware glass" role="status">{current}</div>
+    <div className="pill update" role="status">
+      <span className={current.startsWith("Deskbuddy updated") ? "dot" : "dot pending"} />
+      {current}
+    </div>
   );
 }
