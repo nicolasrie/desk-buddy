@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { autoUpdate, useAutoUpdate } from "../updateSettings";
 
 let started = false; // one check per app start
 let text = "";
+let pending = ""; // newer version that waits for a click
 let notify: (t: string) => void = () => {};
 
 function publish(next: string) {
@@ -11,19 +13,27 @@ function publish(next: string) {
   notify(next);
 }
 
-async function update() {
+async function update(install: boolean) {
+  pending = "";
+  publish(install ? "Checking Deskbuddy…" : "");
   const stop = await listen<number>("firmware-progress", (e) =>
     publish(`Updating Deskbuddy… ${e.payload}% (keep it plugged in)`),
   );
   try {
-    const version = await invoke<string | null>("update_firmware");
-    if (version) {
+    const version = await invoke<string | null>("update_firmware", { install });
+    if (version && !install) {
+      pending = version;
+      publish(`Update Deskbuddy to v${version}`);
+    } else if (version) {
       publish(`Deskbuddy updated to v${version}`);
       setTimeout(() => publish(""), 8000);
+    } else {
+      publish("");
     }
   } catch (error) {
     console.error("Firmware update failed:", error);
-    if (text) publish("Deskbuddy update failed. Restart the app to retry.");
+    if (install && text.startsWith("Updating")) publish("Deskbuddy update failed. Restart the app to retry.");
+    else publish("");
   } finally {
     stop();
   }
@@ -33,13 +43,24 @@ async function update() {
 export function FirmwareUpdater() {
   const [current, setCurrent] = useState(text);
 
+  const auto = useAutoUpdate("firmware");
+
+  useEffect(() => {
+    if (auto && pending) update(true);
+  }, [auto]);
+
   useEffect(() => {
     notify = setCurrent;
     setCurrent(text);
     if (started || import.meta.env.DEV) return;
     started = true;
-    update();
+    update(autoUpdate("firmware"));
   }, []);
 
-  return current ? <div className="update firmware glass" role="status">{current}</div> : null;
+  if (!current) return null;
+  return pending ? (
+    <button className="update firmware glass" type="button" onClick={() => update(true)}>{current}</button>
+  ) : (
+    <div className="update firmware glass" role="status">{current}</div>
+  );
 }

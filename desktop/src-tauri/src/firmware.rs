@@ -74,8 +74,8 @@ fn flash(port: &mut Port, image: &[u8], md5: &str, progress: impl Fn(usize)) -> 
     expect(port, "DONE", wait).map(|_| ())
 }
 
-/// Returns the new version if the device was updated.
-fn run(app: tauri::AppHandle, link: Link) -> Result<Option<String>, String> {
+/// Returns the newer version, if there is one. Flashes it only when `install` is set.
+fn run(app: tauri::AppHandle, link: Link, install: bool) -> Result<Option<String>, String> {
     let installed = device_version(&link)?;
     let http = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(60))
@@ -93,6 +93,9 @@ fn run(app: tauri::AppHandle, link: Link) -> Result<Option<String>, String> {
     if parse(&manifest.version).ok_or("bad release version")? <= parse(&installed).ok_or("bad device version")? {
         return Ok(None);
     }
+    if !install {
+        return Ok(Some(manifest.version));
+    }
     let image = get("desk-buddy-firmware.bin")?;
     if image.len() != manifest.size {
         return Err("incomplete download".into());
@@ -109,9 +112,9 @@ fn run(app: tauri::AppHandle, link: Link) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-pub async fn update_firmware(app: tauri::AppHandle, link: tauri::State<'_, Link>) -> Result<Option<String>, String> {
+pub async fn update_firmware(install: bool, app: tauri::AppHandle, link: tauri::State<'_, Link>) -> Result<Option<String>, String> {
     let link = link.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || run(app, link))
+    tauri::async_runtime::spawn_blocking(move || run(app, link, install))
         .await
         .map_err(|e| e.to_string())?
 }

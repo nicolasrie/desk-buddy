@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { check } from "@tauri-apps/plugin-updater";
+import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { autoUpdate, useAutoUpdate } from "../updateSettings";
 
-type State = { phase: "idle" } | { phase: "downloading"; percent: number } | { phase: "ready"; version: string };
+type State = { phase: "idle" } | { phase: "available"; found: Update } | { phase: "downloading"; percent: number } | { phase: "ready"; version: string };
 
 let state: State = { phase: "idle" };
 let notify: (s: State) => void = () => {};
@@ -16,7 +17,11 @@ function publish(next: State) {
 async function update() {
   const found = await check({ timeout: 15_000 });
   if (!found) return;
+  if (autoUpdate("dashboard")) await install(found);
+  else publish({ phase: "available", found });
+}
 
+async function install(found: Update) {
   let total = 0;
   let received = 0;
   publish({ phase: "downloading", percent: 0 });
@@ -30,9 +35,21 @@ async function update() {
   publish({ phase: "ready", version: found.version });
 }
 
+function fail(error: unknown) {
+  console.error("Update failed:", error); // e.g. offline; try again on next start
+  publish({ phase: "idle" });
+}
+
 /** Looks for a newer GitHub release on start, installs it and offers a restart. */
 export function Updater() {
   const [current, setCurrent] = useState(state);
+
+  const auto = useAutoUpdate("dashboard");
+
+  // Switching automatic updates on installs a waiting update.
+  useEffect(() => {
+    if (auto && state.phase === "available") install(state.found).catch(fail);
+  }, [auto]);
 
   useEffect(() => {
     notify = setCurrent;
@@ -40,13 +57,17 @@ export function Updater() {
     // Skipped in `tauri dev`: the local version is always older than the releases.
     if (started || import.meta.env.DEV) return;
     started = true;
-    update().catch((error) => {
-      console.error("Update failed:", error); // e.g. offline; try again on next start
-      publish({ phase: "idle" });
-    });
+    update().catch(fail);
   }, []);
 
   if (current.phase === "idle") return null;
+  if (current.phase === "available") {
+    return (
+      <button className="update glass" type="button" onClick={() => install(current.found).catch(fail)}>
+        Install dashboard v{current.found.version}
+      </button>
+    );
+  }
   if (current.phase === "downloading") {
     return (
       <div className="update glass" role="status">

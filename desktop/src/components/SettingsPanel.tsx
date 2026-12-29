@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { DATE_FORMATS, formatDate, type ClockSettings } from "../clockSettings";
+import { setAutoUpdate, useAutoUpdate } from "../updateSettings";
 
 type Props = {
   settings: ClockSettings;
@@ -9,6 +10,8 @@ type Props = {
 };
 
 export function SettingsPanel({ settings, now, onChange, onClose }: Props) {
+  const dashboardAuto = useAutoUpdate("dashboard");
+  const firmwareAuto = useAutoUpdate("firmware");
   const panel = useRef<HTMLDivElement>(null);
   const set = (change: Partial<ClockSettings>) => onChange({ ...settings, ...change });
 
@@ -30,7 +33,7 @@ export function SettingsPanel({ settings, now, onChange, onClose }: Props) {
   }, [onClose]);
 
   return (
-    <div ref={panel} className="settings glass" role="dialog" aria-label="Clock settings">
+    <div ref={panel} className="settings glass" role="dialog" aria-label="Settings">
       <h2>Clock</h2>
 
       <div className={`segmented${settings.hour12 ? "" : " second"}`} role="group" aria-label="Time format">
@@ -56,6 +59,18 @@ export function SettingsPanel({ settings, now, onChange, onClose }: Props) {
           ))}
         </div>
       </div>
+
+      <h2 className="section">Automatic updates</h2>
+      <button className="row" type="button" role="switch" aria-checked={dashboardAuto}
+        onClick={() => setAutoUpdate("dashboard", !dashboardAuto)}>
+        Dashboard
+        <span className="toggle" />
+      </button>
+      <button className="row" type="button" role="switch" aria-checked={firmwareAuto}
+        onClick={() => setAutoUpdate("firmware", !firmwareAuto)}>
+        Firmware
+        <span className="toggle" />
+      </button>
     </div>
   );
 }
