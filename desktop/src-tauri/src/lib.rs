@@ -93,6 +93,8 @@ async fn set_display(line: String, link: tauri::State<'_, Link>) -> Result<(), S
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(Link::default())
         .invoke_handler(tauri::generate_handler![find_buddy, set_display])
         .run(tauri::generate_context!())

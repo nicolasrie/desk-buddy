@@ -431,3 +431,20 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   to { transform: scale(1.04, 0.96) skewX(5deg); }
 }
 @keyframes spark { to { transform: translate(4px, -24px); opacity: 0; } }
+
+/* Auto updater */
+.update {
+  position: fixed;
+  left: 16px;
+  top: 14px;
+  z-index: 3;
+  height: 36px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+button.update { cursor: pointer; }

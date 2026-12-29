@@ -76,6 +76,13 @@ jobs:
             echo "CHANGELOG_EOF"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Check updater key
+        run: |
+          if grep -q REPLACE_WITH_PUBLIC_KEY desktop/src-tauri/tauri.conf.json; then
+            echo "::error::Set plugins.updater.pubkey in tauri.conf.json"
+            exit 1
+          fi
+
       # Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -146,6 +153,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # ad-hoc signature, so Apple Silicon Macs don't report the app as damaged
           APPLE_SIGNING_IDENTITY: "-"
+          # signs the update package for the auto updater
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: desktop
           tagName: ${{ github.ref_name }}

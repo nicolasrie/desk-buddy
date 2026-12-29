@@ -50,4 +50,5 @@ jobs:
         run: npm run build
 
       - name: Build Tauri application
-        run: npm run tauri build
+        # CI has no signing key, so skip the update package
+        run: npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'
