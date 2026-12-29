@@ -32,7 +32,7 @@ bool havePing = false;
 unsigned long lastPing = 0;
 String rxLine;
 
-enum Screen {SCREEN_FACE, SCREEN_CLOCK, SCREEN_FISH};
+enum Screen {SCREEN_FACE, SCREEN_CLOCK, SCREEN_FISH, SCREEN_FIRE};
 Screen screen = SCREEN_FACE;
 String clockText;          // "time|AM or PM|date", sent by the desktop app
 String drawnText;          // what is currently on screen in clock mode
@@ -59,6 +59,8 @@ void handleSerial() {
         screen = SCREEN_FACE;
       } else if (rxLine == "FISH") {
         screen = SCREEN_FISH;
+      } else if (rxLine == "FIRE") {
+        screen = SCREEN_FIRE;
       }
       rxLine = "";
     } else if (rxLine.length() < 32) {
@@ -206,6 +208,54 @@ void drawFish() {
   display.display();
 }
 
+// Fire: a heat map at half resolution. Heat rises, cools down and is dithered.
+const int FIRE_W = 64;
+const int FIRE_H = 30;
+const unsigned long FIRE_FRAME_MS = 50;  // 20 fps
+unsigned long lastFireFrame = 0;
+uint8_t heat[FIRE_H + 2][FIRE_W];        // the two extra rows at the bottom are fuel
+
+void drawFire() {
+  if (millis() - lastFireFrame < FIRE_FRAME_MS) return;
+  lastFireFrame = millis();
+
+  // new random embers in the middle
+  for (int x = 0; x < FIRE_W; x++) {
+    bool fuel = x >= 20 && x < 44;
+    heat[FIRE_H][x] = heat[FIRE_H + 1][x] = fuel ? random(120, 256) : 0;
+  }
+
+  // every cell takes the average of the cells below it, minus some cooling
+  for (int y = 0; y < FIRE_H; y++) {
+    for (int x = 0; x < FIRE_W; x++) {
+      int left = x > 0 ? heat[y + 1][x - 1] : 0;
+      int right = x < FIRE_W - 1 ? heat[y + 1][x + 1] : 0;
+      int value = (left + heat[y + 1][x] + right + heat[y + 2][x]) / 4 - (int)random(0, 20);
+      heat[y][x] = value > 0 ? value : 0;
+    }
+  }
+
+  // 2x2 pixels per cell; the pattern turns heat into shades of on/off
+  const uint8_t dither[2][2] = {{40, 120}, {160, 80}};
+  display.clearDisplay();
+  for (int y = 0; y < FIRE_H; y++) {
+    for (int x = 0; x < FIRE_W; x++) {
+      for (int dy = 0; dy < 2; dy++) {
+        for (int dx = 0; dx < 2; dx++) {
+          if (heat[y][x] > dither[dy][dx]) display.drawPixel(x * 2 + dx, y * 2 + dy, SSD1306_WHITE);
+        }
+      }
+    }
+  }
+
+  // two crossed logs
+  for (int i = 0; i < 3; i++) {
+    display.drawLine(36, 56 + i, 92, 61 + i, SSD1306_WHITE);
+    display.drawLine(36, 61 + i, 92, 56 + i, SSD1306_WHITE);
+  }
+  display.display();
+}
+
 void setup() {
   Serial.begin(115200);
 
@@ -241,6 +291,8 @@ void loop() {
       drawClock();
     } else if (screen == SCREEN_FISH) {
       drawFish();
+    } else if (screen == SCREEN_FIRE) {
+      drawFire();
     } else {
       updateFace();
       eyes.update();  // draws the next frame (frame rate is limited internally)

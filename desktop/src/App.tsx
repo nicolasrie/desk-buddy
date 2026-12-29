@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { DeskFace } from "./components/DeskFace";
 import { DeskClock } from "./components/DeskClock";
 import { DeskFish } from "./components/DeskFish";
+import { DeskFire } from "./components/DeskFire";
 import { MODES, ModeSwitch, type Mode } from "./components/ModeSwitch";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { useTime } from "./useTime";
@@ -139,7 +140,7 @@ function App() {
 
       <div ref={scroller} className="scroller" onScroll={handleScroll}>
         <section className="stage">
-          {mode === "clock" ? <DeskClock {...clock} /> : mode === "fish" ? <DeskFish /> : <DeskFace />}
+          {mode === "clock" ? <DeskClock {...clock} /> : mode === "fish" ? <DeskFish /> : mode === "fire" ? <DeskFire /> : <DeskFace />}
         </section>
 
         <section className={`sheet${lifted ? " lifted" : ""}`} aria-label="Controls">

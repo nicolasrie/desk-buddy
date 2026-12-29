@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 
-export const MODES = ["face", "clock", "fish"] as const;
+export const MODES = ["face", "clock", "fish", "fire"] as const;
 export type Mode = (typeof MODES)[number];
 
-const LABELS: Record<Mode, string> = { face: "Face", clock: "Clock", fish: "Fish" };
+const LABELS: Record<Mode, string> = { face: "Face", clock: "Clock", fish: "Fish", fire: "Fire" };
 
 const ICONS: Record<Mode, React.ReactNode> = {
   face: (
@@ -24,13 +24,16 @@ const ICONS: Record<Mode, React.ReactNode> = {
       <path d="M8 12 2.500 8v8z" />
     </>
   ),
+  fire: <path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2.500-5 0 2 1 3 2 3 1.500-2.500.500-6 1.500-9z" />,
 };
 
-/** Sliding screen selector in the shape of a dashboard tile. */
+/** Sliding screen selector, two options per row. */
 export function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
+  const index = MODES.indexOf(mode);
+
   return (
     <div className="tile shine mode-switch" role="radiogroup" aria-label="Screen"
-      style={{ "--i": 0, "--pos": MODES.indexOf(mode) } as CSSProperties}>
+      style={{ "--i": 0, "--col": index % 2, "--row": Math.floor(index / 2) } as CSSProperties}>
       <span className="thumb" />
       {MODES.map((option) => (
         <button key={option} className="option" type="button" role="radio"
