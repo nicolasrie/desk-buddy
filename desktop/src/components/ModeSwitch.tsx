@@ -1,36 +1,46 @@
 import type { CSSProperties } from "react";
 
-export type Mode = "face" | "clock";
+export const MODES = ["face", "clock", "fish"] as const;
+export type Mode = (typeof MODES)[number];
 
-/** Sliding Face / Clock switch in the shape of a dashboard tile. */
+const LABELS: Record<Mode, string> = { face: "Face", clock: "Clock", fish: "Fish" };
+
+const ICONS: Record<Mode, React.ReactNode> = {
+  face: (
+    <g fill="currentColor" stroke="none">
+      <rect x="3" y="7" width="7" height="10" rx="3" />
+      <rect x="14" y="7" width="7" height="10" rx="3" />
+    </g>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  fish: (
+    <>
+      <path d="M8 12c2-4 5-5.500 8-5.500s4.500 2.500 5.500 5.500c-1 3-2.500 5.500-5.500 5.500s-6-1.500-8-5.500z" />
+      <path d="M8 12 2.500 8v8z" />
+    </>
+  ),
+};
+
+/** Sliding screen selector in the shape of a dashboard tile. */
 export function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
-  const clock = mode === "clock";
-
   return (
-    <button
-      className={`tile shine mode-switch${clock ? " clock-on" : ""}`}
-      type="button"
-      role="switch"
-      aria-checked={clock}
-      aria-label="Clock mode"
-      style={{ "--i": 0 } as CSSProperties}
-      onClick={() => onChange(clock ? "face" : "clock")}
-    >
+    <div className="tile shine mode-switch" role="radiogroup" aria-label="Screen"
+      style={{ "--i": 0, "--pos": MODES.indexOf(mode) } as CSSProperties}>
       <span className="thumb" />
-      <span className="option">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <rect x="3" y="7" width="7" height="10" rx="3" />
-          <rect x="14" y="7" width="7" height="10" rx="3" />
-        </svg>
-        Face
-      </span>
-      <span className="option">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M12 7.5V12l3 2" />
-        </svg>
-        Clock
-      </span>
-    </button>
+      {MODES.map((option) => (
+        <button key={option} className="option" type="button" role="radio"
+          aria-checked={mode === option} onClick={() => onChange(option)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {ICONS[option]}
+          </svg>
+          {LABELS[option]}
+        </button>
+      ))}
+    </div>
   );
 }

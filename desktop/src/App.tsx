@@ -3,7 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { DeskFace } from "./components/DeskFace";
 import { DeskClock } from "./components/DeskClock";
-import { ModeSwitch, type Mode } from "./components/ModeSwitch";
+import { DeskFish } from "./components/DeskFish";
+import { MODES, ModeSwitch, type Mode } from "./components/ModeSwitch";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { useTime } from "./useTime";
 import { formatClock, useClockSettings } from "./clockSettings";
@@ -26,7 +27,7 @@ function App() {
   const scroller = useRef<HTMLDivElement>(null);
   useSmoothScroll(scroller, connected);
 
-  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem("mode") === "clock" ? "clock" : "face"));
+  const [mode, setMode] = useState<Mode>(() => MODES.find((m) => m === localStorage.getItem("mode")) ?? "face");
   const now = useTime();
   const [settings, setSettings] = useClockSettings();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -39,7 +40,8 @@ function App() {
   // Mirror the mode to the device. Repeats every second, so a rebooted board catches up.
   useEffect(() => {
     if (!connected) return;
-    invoke("set_display", { clock: mode === "clock" ? clockLine : null }).catch(console.error);
+    const line = mode === "clock" ? `CLOCK ${clockLine}` : mode.toUpperCase();
+    invoke("set_display", { line }).catch(console.error);
   }, [connected, mode, clockLine, now]);
 
   // Check 2 s after each answer. Give up after 1 minute without a Deskbuddy.
@@ -137,7 +139,7 @@ function App() {
 
       <div ref={scroller} className="scroller" onScroll={handleScroll}>
         <section className="stage">
-          {mode === "clock" ? <DeskClock {...clock} /> : <DeskFace />}
+          {mode === "clock" ? <DeskClock {...clock} /> : mode === "fish" ? <DeskFish /> : <DeskFace />}
         </section>
 
         <section className={`sheet${lifted ? " lifted" : ""}`} aria-label="Controls">

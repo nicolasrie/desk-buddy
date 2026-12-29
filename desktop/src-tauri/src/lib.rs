@@ -74,18 +74,14 @@ async fn find_buddy(link: tauri::State<'_, Link>) -> Result<bool, String> {
     .map_err(|e| e.to_string())?
 }
 
-/// Shows the clock with the given "HH:MM" on the device, or the face if `None`.
+/// Sends a screen command ("FACE", "FISH" or "CLOCK ...") to the device.
 #[tauri::command]
-async fn set_display(clock: Option<String>, link: tauri::State<'_, Link>) -> Result<(), String> {
+async fn set_display(line: String, link: tauri::State<'_, Link>) -> Result<(), String> {
     let link = link.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let line = match clock {
-            Some(time) => format!("CLOCK {time}\n"),
-            None => "FACE\n".to_string(),
-        };
         let mut current = link.lock().map_err(|e| e.to_string())?;
         if let Some(port) = current.as_mut() {
-            port.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
+            port.write_all(format!("{line}\n").as_bytes()).map_err(|e| e.to_string())?;
         }
         Ok(())
     })

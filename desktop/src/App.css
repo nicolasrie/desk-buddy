@@ -294,36 +294,41 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   border-radius: 18px;
 }
 @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } }
-/* Face / Clock switch */
+/* Screen selector: Face / Clock / Fish */
 .mode-switch { position: relative; flex-direction: row; align-items: stretch; gap: 0; padding: 5px; }
 .mode-switch .thumb {
   position: absolute;
   top: 5px;
   bottom: 5px;
   left: 5px;
-  width: calc(50% - 5px);
+  width: calc((100% - 10px) / 3);
   border-radius: 13px;
   background: color-mix(in srgb, #2f9bff 18%, var(--tile));
   box-shadow: inset 0 1px 1px var(--edge), 0 0 16px rgba(47, 155, 255, 0.35);
+  transform: translateX(calc(var(--pos) * 100%));
   transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.5, 1), scale 0.2s;
 }
-.mode-switch.clock-on .thumb { transform: translateX(100%); }
 .mode-switch:active .thumb { scale: 1.04 0.92; }
 .mode-switch .option {
   position: relative;
   flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 7px;
-  font-size: 15px;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: none;
+  cursor: pointer;
+  font-size: 14px;
   font-weight: 600;
   color: var(--muted);
   transition: color 0.3s;
 }
-.option svg { width: 18px; height: 18px; }
-.mode-switch:not(.clock-on) .option:nth-of-type(2),
-.mode-switch.clock-on .option:nth-of-type(3) { color: var(--text); }
+.mode-switch .option[aria-checked="true"] { color: var(--text); }
+.option svg { width: 17px; height: 17px; flex: none; }
 
 /* Screen change in the preview */
 .device svg { animation: swap 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -334,6 +339,8 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .mode-switch .thumb, .mode-switch .option { transition: none; }
+  .swim, .turn, .bubble, .weed { animation: none; }
+  .swim { transform: translateX(64px); }
   .device svg, .colon { animation: none; }
 }
 
@@ -389,3 +396,17 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
   .settings { animation: none; }
   .segmented .thumb, .toggle, .toggle::before, .formats { transition: none; }
 }
+
+/* Fish tank */
+.swim { animation: swim 12s ease-in-out infinite alternate; }
+.turn { animation: turn 24s steps(1) infinite; }
+.bubble { animation: bubble 3.5s linear infinite; }
+.weed { transform-box: fill-box; transform-origin: bottom; animation: sway 3s ease-in-out infinite alternate; }
+@keyframes swim {
+  from { transform: translate(28px, -4px); }
+  50% { transform: translate(64px, 6px); }
+  to { transform: translate(100px, -2px); }
+}
+@keyframes turn { 50% { transform: scaleX(-1); } }
+@keyframes bubble { to { transform: translate(3px, -64px); } }
+@keyframes sway { from { transform: skewX(-6deg); } to { transform: skewX(6deg); } }

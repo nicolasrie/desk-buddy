@@ -32,7 +32,8 @@ bool havePing = false;
 unsigned long lastPing = 0;
 String rxLine;
 
-bool clockMode = false;
+enum Screen {SCREEN_FACE, SCREEN_CLOCK, SCREEN_FISH};
+Screen screen = SCREEN_FACE;
 String clockText;          // "time|AM or PM|date", sent by the desktop app
 String drawnText;          // what is currently on screen in clock mode
 
@@ -53,9 +54,11 @@ void handleSerial() {
         Serial.println("PONG");
       } else if (rxLine.startsWith("CLOCK ")) {
         clockText = rxLine.substring(6);
-        clockMode = true;
+        screen = SCREEN_CLOCK;
       } else if (rxLine == "FACE") {
-        clockMode = false;
+        screen = SCREEN_FACE;
+      } else if (rxLine == "FISH") {
+        screen = SCREEN_FISH;
       }
       rxLine = "";
     } else if (rxLine.length() < 32) {
@@ -151,6 +154,58 @@ void drawClock() {
   display.display();
 }
 
+// Fish tank
+const unsigned long FISH_FRAME_MS = 40;  // 25 fps
+const int FISH_EVERY_N_FRAMES = 3;       // higher = slower fish (about 8 px per second)
+int fishFrame = 0;
+unsigned long lastFishFrame = 0;
+int fishX = 30;
+int fishDir = 1;                         // 1 = swims right, -1 = swims left
+
+const int BUBBLES = 5;
+const int bubbleX[BUBBLES] = {22, 30, 62, 96, 104};
+const int bubbleR[BUBBLES] = {2, 3, 2, 2, 1};
+int bubbleY[BUBBLES] = {60, 40, 25, 50, 10};
+
+void drawFish() {
+  if (millis() - lastFishFrame < FISH_FRAME_MS) return;
+  lastFishFrame = millis();
+
+  if (++fishFrame >= FISH_EVERY_N_FRAMES) {
+    fishFrame = 0;
+    fishX += fishDir;
+    if (fishX >= 104) fishDir = -1;
+    if (fishX <= 24) fishDir = 1;
+  }
+  int y = 28 + (int)(6 * sin(millis() / 1400.0));
+
+  display.clearDisplay();
+
+  // body, tail and eye, mirrored by the swimming direction
+  display.fillRoundRect(fishX - 13, y - 8, 27, 17, 8, SSD1306_WHITE);
+  display.fillTriangle(fishX - fishDir * 10, y,
+                       fishX - fishDir * 22, y - 8,
+                       fishX - fishDir * 22, y + 8, SSD1306_WHITE);
+  display.fillCircle(fishX + fishDir * 7, y - 3, 2, SSD1306_BLACK);
+
+  // bubbles rise and start again at the bottom
+  for (int i = 0; i < BUBBLES; i++) {
+    if (--bubbleY[i] < -3) bubbleY[i] = 60;
+    int wobble = (bubbleY[i] / 6) % 2;
+    display.drawCircle(bubbleX[i] + wobble, bubbleY[i], bubbleR[i], SSD1306_WHITE);
+  }
+
+  // swaying weeds and sand
+  int sway = (int)(3 * sin(millis() / 500.0));
+  display.drawLine(10, 63, 7, 50, SSD1306_WHITE);
+  display.drawLine(7, 50, 10 + sway, 38, SSD1306_WHITE);
+  display.drawLine(117, 63, 120, 52, SSD1306_WHITE);
+  display.drawLine(120, 52, 117 + sway, 42, SSD1306_WHITE);
+  display.drawFastHLine(0, 63, SCREEN_WIDTH, SSD1306_WHITE);
+
+  display.display();
+}
+
 void setup() {
   Serial.begin(115200);
 
@@ -178,14 +233,17 @@ void loop() {
   handleSerial();
 
   if (displayOk) {
-    if (!isConnected()) clockMode = false;  // without the app, go back to sleep
+    if (!isConnected()) screen = SCREEN_FACE;  // without the app, go back to sleep
 
-    if (clockMode) {
+    if (screen != SCREEN_CLOCK) drawnText = "";  // redraw the next time the clock is shown
+
+    if (screen == SCREEN_CLOCK) {
       drawClock();
+    } else if (screen == SCREEN_FISH) {
+      drawFish();
     } else {
-      drawnText = "";  // redraw the next time the clock is shown
       updateFace();
-      eyes.update();   // draws the next frame (frame rate is limited internally)
+      eyes.update();  // draws the next frame (frame rate is limited internally)
     }
   }
 }
