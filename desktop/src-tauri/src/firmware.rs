@@ -112,6 +112,14 @@ fn run(app: tauri::AppHandle, link: Link, install: bool) -> Result<Option<String
 }
 
 #[tauri::command]
+pub async fn firmware_version(link: tauri::State<'_, Link>) -> Result<String, String> {
+    let link = link.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || device_version(&link))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 pub async fn update_firmware(install: bool, app: tauri::AppHandle, link: tauri::State<'_, Link>) -> Result<Option<String>, String> {
     let link = link.inner().clone();
     tauri::async_runtime::spawn_blocking(move || run(app, link, install))

@@ -101,7 +101,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Link::default())
-        .invoke_handler(tauri::generate_handler![find_buddy, set_display, firmware::update_firmware])
+        .invoke_handler(tauri::generate_handler![find_buddy, set_display, firmware::update_firmware, firmware::firmware_version])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,4 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
 import { DATE_FORMATS, formatDate, type ClockSettings } from "../clockSettings";
 import { setAutoUpdate, useAutoUpdate } from "../updateSettings";
 
@@ -9,31 +11,34 @@ type Props = {
   onClose: () => void;
 };
 
-export function SettingsPanel({ settings, now, onChange, onClose }: Props) {
+export function SettingsPage({ settings, now, onChange, onClose }: Props) {
   const dashboardAuto = useAutoUpdate("dashboard");
   const firmwareAuto = useAutoUpdate("firmware");
-  const panel = useRef<HTMLDivElement>(null);
   const set = (change: Partial<ClockSettings>) => onChange({ ...settings, ...change });
+  const [appVersion, setAppVersion] = useState("…");
+  const [firmwareVersion, setFirmwareVersion] = useState("…");
 
-  // Close on Escape or a click outside. The gear button toggles by itself.
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    function onDown(e: Event) {
-      const target = e.target as Element;
-      if (!panel.current?.contains(target) && !target.closest(".gear")) onClose();
-    }
+    getVersion().then(setAppVersion).catch(() => setAppVersion("unknown"));
+    invoke<string>("firmware_version").then((v) => setFirmwareVersion(`v${v}`)).catch(() => setFirmwareVersion("unknown"));
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   return (
-    <div ref={panel} className="settings glass" role="dialog" aria-label="Settings">
+    <div className="settings" role="dialog" aria-label="Settings">
+      <header className="topbar">
+        <button className="icon-button glass shine" type="button" aria-label="Close settings" autoFocus onClick={onClose}>✕</button>
+      </header>
+
+      <div className="settings-body">
+      <h1>Settings</h1>
+
+      <section className="card">
       <h2>Clock</h2>
 
       <div className={`segmented${settings.hour12 ? "" : " second"}`} role="group" aria-label="Time format">
@@ -60,7 +65,10 @@ export function SettingsPanel({ settings, now, onChange, onClose }: Props) {
         </div>
       </div>
 
-      <h2 className="section">Automatic updates</h2>
+      </section>
+
+      <section className="card">
+      <h2>Automatic updates</h2>
       <button className="row" type="button" role="switch" aria-checked={dashboardAuto}
         onClick={() => setAutoUpdate("dashboard", !dashboardAuto)}>
         Dashboard
@@ -71,6 +79,13 @@ export function SettingsPanel({ settings, now, onChange, onClose }: Props) {
         Firmware
         <span className="toggle" />
       </button>
+      </section>
+      </div>
+
+      <footer>
+        <span>Dashboard {appVersion === "…" || appVersion === "unknown" ? appVersion : `v${appVersion}`}</span>
+        <span>Firmware {firmwareVersion}</span>
+      </footer>
     </div>
   );
 }
