@@ -1,4 +1,6 @@
 #include <Wire.h>
+#include <Update.h>
+#include "version.h"
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <FluxGarage_RoboEyes.h>
@@ -41,6 +43,47 @@ bool isConnected() {
   return havePing && (millis() - lastPing < CONNECTION_TIMEOUT_MS);
 }
 
+// Receives a new firmware image in 1024 byte chunks. It goes into the spare
+// OTA partition, so the old firmware stays if anything fails.
+void receiveUpdate(size_t size, const String &md5) {
+  if (!Update.begin(size) || !Update.setMD5(md5.c_str())) {
+    Update.abort();
+    Serial.println("ERR begin");
+    return;
+  }
+  if (displayOk) {
+    display.clearDisplay();
+    display.setTextColor(SSD1306_WHITE);
+    display.setTextSize(1);
+    display.setCursor(34, 28);
+    display.print("Updating...");
+    display.display();
+  }
+  Serial.setTimeout(5000);
+  Serial.println("READY");
+
+  static uint8_t buf[1024];
+  for (size_t done = 0; done < size;) {
+    size_t want = min(sizeof(buf), size - done);
+    if (Serial.readBytes(buf, want) != want || Update.write(buf, want) != want) {
+      Update.abort();
+      drawnText = "";
+      Serial.println("ERR transfer");
+      return;
+    }
+    done += want;
+    Serial.println("OK");
+  }
+  if (!Update.end()) {  // verifies the MD5 before switching partitions
+    Serial.println("ERR verify");
+    return;
+  }
+  Serial.println("DONE");
+  Serial.flush();
+  delay(200);
+  ESP.restart();
+}
+
 // Non-blocking serial handler: answers the desktop app's handshake
 // without stalling the eye animation.
 void handleSerial() {
@@ -52,6 +95,11 @@ void handleSerial() {
         lastPing = millis();
         havePing = true;
         Serial.println("PONG");
+      } else if (rxLine == "INFO") {
+        Serial.println("DESKBUDDY " FW_VERSION);
+      } else if (rxLine.startsWith("UPDATE ")) {
+        int space = rxLine.indexOf(' ', 7);
+        if (space > 0) receiveUpdate(rxLine.substring(7, space).toInt(), rxLine.substring(space + 1));
       } else if (rxLine.startsWith("CLOCK ")) {
         clockText = rxLine.substring(6);
         screen = SCREEN_CLOCK;
@@ -63,7 +111,7 @@ void handleSerial() {
         screen = SCREEN_FIRE;
       }
       rxLine = "";
-    } else if (rxLine.length() < 32) {
+    } else if (rxLine.length() < 64) {
       rxLine += c;
     }
   }
@@ -257,6 +305,7 @@ void drawFire() {
 }
 
 void setup() {
+  Serial.setRxBufferSize(2048);  // holds a whole update chunk
   Serial.begin(115200);
 
   Wire.begin(I2C_SDA, I2C_SCL);

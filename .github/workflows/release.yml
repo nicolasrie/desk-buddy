@@ -128,6 +128,9 @@ jobs:
       - name: Prepare firmware
         run: cp firmware/desk-buddy/secrets.example.h firmware/desk-buddy/secrets.h
 
+      - name: Set firmware version
+        run: echo "#define FW_VERSION \"$VERSION\"" > firmware/desk-buddy/version.h
+
       - name: Compile ESP32-C3 firmware
         run: |
           mkdir -p "$RUNNER_TEMP/firmware-build"
@@ -136,6 +139,13 @@ jobs:
             --warnings all \
             --output-dir "$RUNNER_TEMP/firmware-build" \
             firmware/desk-buddy
+
+      - name: Prepare firmware update files
+        run: |
+          BIN="$RUNNER_TEMP/desk-buddy-firmware.bin"
+          cp "$RUNNER_TEMP/firmware-build/desk-buddy.ino.bin" "$BIN"
+          jq -n --arg v "$VERSION" --arg md5 "$(md5 -q "$BIN")" --argjson size "$(stat -f%z "$BIN")" \
+            '{version: $v, size: $size, md5: $md5}' > "$RUNNER_TEMP/firmware.json"
 
       - name: Package firmware
         run: |
@@ -171,4 +181,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          files: ${{ runner.temp }}/desk-buddy-firmware-${{ github.ref_name }}.zip
+          files: |
+            ${{ runner.temp }}/desk-buddy-firmware-${{ github.ref_name }}.zip
+            ${{ runner.temp }}/desk-buddy-firmware.bin
+            ${{ runner.temp }}/firmware.json

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type UIEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { FirmwareUpdater } from "./components/FirmwareUpdater";
 import { DeskFace } from "./components/DeskFace";
 import { DeskClock } from "./components/DeskClock";
 import { DeskFish } from "./components/DeskFish";
@@ -120,6 +121,7 @@ function App() {
 
   return (
     <main className="dashboard" onPointerMove={handlePointer}>
+      <FirmwareUpdater />
       <header className="topbar">
         <span className="pill" role="status">
           <span className="dot" />

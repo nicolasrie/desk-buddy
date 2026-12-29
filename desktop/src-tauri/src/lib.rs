@@ -1,3 +1,5 @@
+mod firmware;
+
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -79,7 +81,10 @@ async fn find_buddy(link: tauri::State<'_, Link>) -> Result<bool, String> {
 async fn set_display(line: String, link: tauri::State<'_, Link>) -> Result<(), String> {
     let link = link.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let mut current = link.lock().map_err(|e| e.to_string())?;
+        // Busy (for example while updating): skip, the app repeats every second.
+        let Ok(mut current) = link.try_lock() else {
+            return Ok(());
+        };
         if let Some(port) = current.as_mut() {
             port.write_all(format!("{line}\n").as_bytes()).map_err(|e| e.to_string())?;
         }
@@ -96,7 +101,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Link::default())
-        .invoke_handler(tauri::generate_handler![find_buddy, set_display])
+        .invoke_handler(tauri::generate_handler![find_buddy, set_display, firmware::update_firmware])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
