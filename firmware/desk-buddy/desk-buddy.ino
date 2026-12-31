@@ -1,6 +1,7 @@
 #include <Wire.h>
 #include <Update.h>
 #include "version.h"
+#include <esp_sleep.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <FluxGarage_RoboEyes.h>
@@ -93,8 +94,16 @@ void receiveUpdate(size_t size, const String &md5) {
   }
   Serial.println("DONE");
   Serial.flush();
+  if (displayOk) {
+    display.clearDisplay();
+    display.setCursor(28, 28);
+    display.print("Restarting...");
+    display.display();
+  }
   delay(200);
-  ESP.restart();
+  // Deep sleep with a short timer resets more thoroughly than ESP.restart()
+  esp_sleep_enable_timer_wakeup(500000);  // 0.5 s
+  esp_deep_sleep_start();
 }
 
 // Non-blocking serial handler: answers the desktop app's handshake
