@@ -43,6 +43,20 @@ bool isConnected() {
   return havePing && (millis() - lastPing < CONNECTION_TIMEOUT_MS);
 }
 
+void drawProgress(int percent) {
+  if (!displayOk) return;
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(1);
+  display.setCursor(31, 16);
+  display.print("Updating ");
+  display.print(percent);
+  display.print('%');
+  display.drawRoundRect(12, 34, 104, 12, 4, SSD1306_WHITE);
+  if (percent > 0) display.fillRect(14, 36, percent, 8, SSD1306_WHITE);
+  display.display();
+}
+
 // Receives a new firmware image in 1024 byte chunks. It goes into the spare
 // OTA partition, so the old firmware stays if anything fails.
 void receiveUpdate(size_t size, const String &md5) {
@@ -51,14 +65,8 @@ void receiveUpdate(size_t size, const String &md5) {
     Serial.println("ERR begin");
     return;
   }
-  if (displayOk) {
-    display.clearDisplay();
-    display.setTextColor(SSD1306_WHITE);
-    display.setTextSize(1);
-    display.setCursor(34, 28);
-    display.print("Updating...");
-    display.display();
-  }
+  int shown = 0;
+  drawProgress(0);
   Serial.setTimeout(5000);
   Serial.println("READY");
 
@@ -72,6 +80,11 @@ void receiveUpdate(size_t size, const String &md5) {
       return;
     }
     done += want;
+    int percent = done * 100 / size;
+    if (percent != shown) {  // redraw only on change, drawing is slow
+      shown = percent;
+      drawProgress(percent);
+    }
     Serial.println("OK");
   }
   if (!Update.end()) {  // verifies the MD5 before switching partitions
