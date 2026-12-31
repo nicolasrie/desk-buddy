@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { autoUpdate, useAutoUpdate } from "../updateSettings";
 
-let started = false; // one check per app start
+let running = false; // no second check or flash at the same time
 let text = "";
 let pending = ""; // newer version that waits for a click
 let notify: (t: string) => void = () => {};
@@ -14,8 +14,10 @@ function publish(next: string) {
 }
 
 async function update(install: boolean) {
+  if (running) return;
+  running = true;
+  if (pending) publish("");
   pending = "";
-  publish("");
   const stop = await listen<number>("firmware-progress", (e) =>
     publish(`Updating Deskbuddy… ${e.payload}% (keep it plugged in)`),
   );
@@ -27,7 +29,7 @@ async function update(install: boolean) {
     } else if (version) {
       publish(`Deskbuddy updated to v${version}`);
       setTimeout(() => publish(""), 8000);
-    } else {
+    } else if (!text.startsWith("Deskbuddy updated")) {
       publish("");
     }
   } catch (error) {
@@ -36,6 +38,7 @@ async function update(install: boolean) {
     else publish("");
   } finally {
     stop();
+    running = false;
   }
 }
 
@@ -52,8 +55,8 @@ export function FirmwareUpdater() {
   useEffect(() => {
     notify = setCurrent;
     setCurrent(text);
-    if (started || import.meta.env.DEV) return;
-    started = true;
+    // Runs on every (re)connect, so the button never shows an outdated result.
+    if (import.meta.env.DEV) return;
     update(autoUpdate("firmware"));
   }, []);
 
