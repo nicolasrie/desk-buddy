@@ -12,8 +12,8 @@
 #define OLED_ADDRESS   0x3C
 
 // I2C pins
-#define I2C_SDA 5
-#define I2C_SCL 6
+#define I2C_SDA 20
+#define I2C_SCL 21
 
 // Connection / mood timing
 const unsigned long CONNECTION_TIMEOUT_MS = 6000;  // no PING for 6 s = disconnected
