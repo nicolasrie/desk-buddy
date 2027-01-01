@@ -12,12 +12,21 @@
 #define OLED_RESET     -1
 #define OLED_ADDRESS   0x3C
 
-// I2C pins (shared by display and MPU6050)
+// I2C pins
 #define I2C_SDA 20
 #define I2C_SCL 21
 
 // MPU6050 (same I2C bus as the display)
 #define MPU_ADDRESS 0x68
+
+const float SHAKE_THRESHOLD = 0.9;                 // deviation from 1 g
+const int SHAKE_PEAKS = 2;                         // jolts needed to count as shaking
+const unsigned long SHAKE_WINDOW_MS   = 700;       // the jolts must happen within this time
+const unsigned long SHAKE_ANIM_MS     = 800;
+const float SHAKE_AMPLITUDE = 32;                  // pixels
+const float SHAKE_SWINGS    = 12;                   // left-right cycles per animation
+const unsigned long MPU_INTERVAL_MS   = 20;        // 50 Hz
+const unsigned long SHAKE_COOLDOWN_MS = 1000;
 
 // Connection / mood timing
 const unsigned long CONNECTION_TIMEOUT_MS = 6000;  // no PING for 6 s = disconnected
@@ -42,6 +51,16 @@ enum Screen {SCREEN_FACE, SCREEN_CLOCK, SCREEN_FISH, SCREEN_FIRE};
 Screen screen = SCREEN_FACE;
 String clockText;          // "time|AM or PM|date", sent by the desktop app
 String drawnText;          // what is currently on screen in clock mode
+
+bool mpuOk = false;
+bool shakePending = false;  // not yet reported to the desktop app
+unsigned long lastMpuRead = 0;
+unsigned long lastShake = 0;
+int peaks = 0;
+bool abovePeak = false;
+unsigned long firstPeak = 0;
+bool shaking = false;       // animation running
+unsigned long shakeStart = 0;
 
 bool isConnected() {
   return havePing && (millis() - lastPing < CONNECTION_TIMEOUT_MS);
@@ -120,6 +139,9 @@ void handleSerial() {
         lastPing = millis();
         havePing = true;
         Serial.println("PONG");
+      } else if (rxLine == "SHAKE?") {
+        Serial.println(shakePending ? "SHAKE 1" : "SHAKE 0");
+        shakePending = false;
       } else if (rxLine == "INFO") {
         Serial.println("DESKBUDDY " FW_VERSION);
       } else if (rxLine.startsWith("UPDATE ")) {
@@ -142,9 +164,70 @@ void handleSerial() {
   }
 }
 
+bool mpuBegin() {
+  Wire.beginTransmission(MPU_ADDRESS);
+  Wire.write(0x6B);  // PWR_MGMT_1
+  Wire.write(0x00);  // wake up
+  return Wire.endTransmission() == 0;
+}
+
+// Shaking the device shakes the eyes
+void handleShake() {
+  if (!mpuOk || state == FACE_SLEEPING) return;
+  if (millis() - lastMpuRead < MPU_INTERVAL_MS) return;
+  lastMpuRead = millis();
+
+  Wire.beginTransmission(MPU_ADDRESS);
+  Wire.write(0x3B);  // ACCEL_XOUT_H
+  if (Wire.endTransmission(false) != 0) return;
+  if (Wire.requestFrom(MPU_ADDRESS, 6) != 6) return;
+
+  float sum = 0;
+  for (int i = 0; i < 3; i++) {
+    uint8_t high = Wire.read();
+    uint8_t low = Wire.read();
+    float g = (int16_t)((high << 8) | low) / 16384.0;  // range +/-2 g
+    sum += g * g;
+  }
+
+  // Count separate jolts, so a single bump on the desk does nothing
+  bool strong = fabs(sqrt(sum) - 1.0) > SHAKE_THRESHOLD;
+  if (strong && !abovePeak) {
+    if (peaks == 0 || millis() - firstPeak > SHAKE_WINDOW_MS) {
+      peaks = 0;
+      firstPeak = millis();
+    }
+    peaks++;
+  }
+  abovePeak = strong;
+
+  if (peaks >= SHAKE_PEAKS && millis() - lastShake > SHAKE_COOLDOWN_MS) {
+    peaks = 0;
+    lastShake = shakeStart = millis();
+    shaking = true;
+    shakePending = true;
+    eyes.setIdleMode(OFF);  // keeps the random gaze from interrupting
+  }
+}
+
+// Smooth swing that fades out. Call right before eyes.update().
+void animateShake() {
+  if (!shaking) return;
+  int centre = eyes.getScreenConstraint_X() / 2;
+  float p = (millis() - shakeStart) / (float)SHAKE_ANIM_MS;
+  if (p >= 1) {
+    shaking = false;
+    eyes.eyeLxNext = centre;
+    if (state == FACE_NORMAL) eyes.setIdleMode(ON, 6, 2);
+    return;
+  }
+  eyes.eyeLxNext = centre + round(SHAKE_AMPLITUDE * (1 - p) * sin(2 * PI * SHAKE_SWINGS * p));
+}
+
 void enterSleep() {
   state = FACE_SLEEPING;
   stateStart = millis();
+  shaking = false;
   eyes.setAutoblinker(OFF);
   eyes.setIdleMode(OFF);
   eyes.setCuriosity(OFF);
@@ -336,6 +419,9 @@ void setup() {
   Wire.begin(I2C_SDA, I2C_SCL);
   Wire.setClock(400000);  // fast I2C for smooth animation
 
+  mpuOk = mpuBegin();
+  if (!mpuOk) Serial.println("MPU6050 not found");  // everything else keeps working
+
   displayOk = display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS);
   if (!displayOk) {
     Serial.println("SSD1306 init failed");  // the serial handshake keeps working
@@ -369,6 +455,8 @@ void loop() {
       drawFire();
     } else {
       updateFace();
+      handleShake();
+      animateShake();
       eyes.update();  // draws the next frame (frame rate is limited internally)
     }
   }
