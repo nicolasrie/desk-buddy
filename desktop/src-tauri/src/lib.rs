@@ -94,6 +94,28 @@ async fn set_display(line: String, link: tauri::State<'_, Link>) -> Result<(), S
     .map_err(|e| e.to_string())?
 }
 
+/// Asks the device whether it was shaken since the last question.
+#[tauri::command]
+async fn poll_shake(link: tauri::State<'_, Link>) -> Result<bool, String> {
+    let link = link.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        // Busy (ping or update): ask again next time.
+        let Ok(mut current) = link.try_lock() else {
+            return Ok(false);
+        };
+        let Some(port) = current.as_mut() else {
+            return Ok(false);
+        };
+        port.clear(ClearBuffer::Input).map_err(|e| e.to_string())?;
+        port.write_all(b"SHAKE?\n").map_err(|e| e.to_string())?;
+        // Older firmware does not answer, which counts as "not shaken".
+        let reply = firmware::expect(port, "SHAKE ", Duration::from_millis(200));
+        Ok(reply.is_ok_and(|r| r == "1"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -101,7 +123,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Link::default())
-        .invoke_handler(tauri::generate_handler![find_buddy, set_display, firmware::update_firmware, firmware::firmware_version])
+        .invoke_handler(tauri::generate_handler![find_buddy, set_display, poll_shake, firmware::update_firmware, firmware::firmware_version])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

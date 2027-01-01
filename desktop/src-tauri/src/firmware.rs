@@ -25,7 +25,7 @@ fn parse(version: &str) -> Option<(u32, u32, u32)> {
 }
 
 /// Waits for a line starting with `prefix` and returns the rest of it.
-fn expect(port: &mut Port, prefix: &str, wait: Duration) -> Result<String, String> {
+pub(crate) fn expect(port: &mut Port, prefix: &str, wait: Duration) -> Result<String, String> {
     let start = Instant::now();
     let mut line = Vec::new();
     let mut byte = [0u8];

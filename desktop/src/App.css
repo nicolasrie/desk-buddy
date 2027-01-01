@@ -439,3 +439,19 @@ button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
 .pill.update { padding: 0 14px; color: var(--text); font-variant-numeric: tabular-nums; }
 button.pill.update { cursor: pointer; }
 .dot.pending { --dot: #ff9f0a; }
+
+/* Shaken: eyes jolt sideways, like on the device */
+.eyes.shaken { animation: shake 0.8s ease-in-out; }
+@keyframes shake {
+  0% { transform: translate(0px, 0); }
+  6.25% { transform: translate(11.3px, 0); }
+  18.75% { transform: translate(-9.8px, 0); }
+  31.25% { transform: translate(8.3px, 0); }
+  43.75% { transform: translate(-6.8px, 0); }
+  56.25% { transform: translate(5.3px, 0); }
+  68.75% { transform: translate(-3.8px, 0); }
+  81.25% { transform: translate(2.3px, 0); }
+  93.75% { transform: translate(-0.8px, 0); }
+  100% { transform: translate(0px, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .eyes.shaken { animation: none; } }

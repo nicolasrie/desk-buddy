@@ -8,7 +8,7 @@ const HAPPY_MS = 2000;
 const LOOKS = [[0, 0], [-10, 0], [0, 0], [10, -3], [0, 0], [6, 4]];
 
 /** Placeholder simulation of the 0.96" 128x64 OLED. Later, drive it with serial data. */
-export function DeskFace({ sad = false, searching = false }: { sad?: boolean; searching?: boolean }) {
+export function DeskFace({ sad = false, searching = false, shaken = false }: { sad?: boolean; searching?: boolean; shaken?: boolean }) {
   const [mood, setMood] = useState<Mood>("happy");
   const [blink, setBlink] = useState(false);
   const [look, setLook] = useState(0);
@@ -35,7 +35,7 @@ export function DeskFace({ sad = false, searching = false }: { sad?: boolean; se
   return (
     <div className="device">
       <svg viewBox="0 0 128 64" role="img" aria-label={`Desk Buddy face, ${searching ? "searching" : sad ? "sad" : mood}`}>
-        <g className={searching ? "eyes searching" : "eyes"} style={{ transform: `translate(${x}px, ${y}px)` }}>
+        <g className={searching ? "eyes searching" : shaken ? "eyes shaken" : "eyes"} style={{ transform: `translate(${x}px, ${y}px)` }}>
           {[24, 74].map((left, i) =>
             searching ? (
               <rect key={left} className="eye" x={left} y={32 - height / 2}

@@ -20,6 +20,8 @@ const PLACEHOLDERS = ["Action two", "Action three", "Action four", "Action five"
 
 const SEARCH_MS = 60_000;
 const RETRY_MS = 2_000;
+const SHAKE_POLL_MS = 200;
+const SHAKE_MS = 800; // same length as the animation on the device
 
 function App() {
   const [lifted, setLifted] = useState(false);
@@ -46,6 +48,31 @@ function App() {
     const line = mode === "clock" ? `CLOCK ${clockLine}` : mode.toUpperCase();
     invoke("set_display", { line }).catch(console.error);
   }, [connected, mode, clockLine, now]);
+
+  // Asks the device about shaking while the face is shown.
+  const [shaken, setShaken] = useState(false);
+  useEffect(() => {
+    if (!connected || mode !== "face") return;
+    let timer: number | undefined;
+    let shakeEnd: number | undefined;
+    let active = true;
+    async function poll() {
+      const hit = await invoke<boolean>("poll_shake").catch(() => false);
+      if (!active) return;
+      if (hit) {
+        setShaken(true);
+        shakeEnd = window.setTimeout(() => setShaken(false), SHAKE_MS);
+      }
+      timer = window.setTimeout(poll, SHAKE_POLL_MS);
+    }
+    poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      clearTimeout(shakeEnd);
+      setShaken(false);
+    };
+  }, [connected, mode]);
 
   // Check 2 s after each answer. Give up after 1 minute without a Deskbuddy.
   useEffect(() => {
@@ -144,7 +171,7 @@ function App() {
 
       <div ref={scroller} className="scroller" inert={settingsOpen} onScroll={handleScroll}>
         <section className="stage">
-          {mode === "clock" ? <DeskClock {...clock} /> : mode === "fish" ? <DeskFish /> : mode === "fire" ? <DeskFire /> : <DeskFace />}
+          {mode === "clock" ? <DeskClock {...clock} /> : mode === "fish" ? <DeskFish /> : mode === "fire" ? <DeskFire /> : <DeskFace shaken={shaken} />}
         </section>
 
         <section className={`sheet${lifted ? " lifted" : ""}`} aria-label="Controls">
