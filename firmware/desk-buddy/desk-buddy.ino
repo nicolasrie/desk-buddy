@@ -12,9 +12,12 @@
 #define OLED_RESET     -1
 #define OLED_ADDRESS   0x3C
 
-// I2C pins
+// I2C pins (shared by display and MPU6050)
 #define I2C_SDA 20
 #define I2C_SCL 21
+
+// MPU6050 (same I2C bus as the display)
+#define MPU_ADDRESS 0x68
 
 // Connection / mood timing
 const unsigned long CONNECTION_TIMEOUT_MS = 6000;  // no PING for 6 s = disconnected
